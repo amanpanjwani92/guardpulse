@@ -80,6 +80,7 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    @Suppress("DEPRECATION")
     override fun onBackPressed() {
         if (webView.canGoBack()) {
             webView.goBack()

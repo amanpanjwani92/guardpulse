@@ -3,6 +3,7 @@ package com.guardpulse.child.service
 import android.app.*
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
@@ -91,12 +92,10 @@ class ScreenCaptureService : Service(), SocketManager.SocketListener {
     }
 
     override fun onConnected() {
-        // Send initial battery status
-        val batteryStatus: Intent? = IntentFilter(Intent.ACTION_BATTERY_CHANGED).let { filter ->
-            applicationContext.registerReceiver(null, filter)
-        }
-        val level: Int = batteryStatus?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: 50
-        val scale: Int = batteryStatus?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1) ?: 100
+        val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+        val batteryStatus = applicationContext.registerReceiver(null, filter)
+        val level = batteryStatus?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: 50
+        val scale = batteryStatus?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1) ?: 100
         val pct = (level * 100 / scale.toFloat()).toInt()
 
         socketManager?.sendTelemetry(pct, false, "Wi-Fi")
