@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -19,34 +22,42 @@ jobs:
         distribution: 'temurin'
         java-version: '17'
 
-    - name: Setup Android SDK
-      uses: android-actions/setup-android@v3
+    - name: Setup Gradle 8.2
+      uses: gradle/actions/setup-gradle@v3
+      with:
+        gradle-version: '8.2'
 
-    - name: Setup Gradle Wrapper
+    - name: Build Both APKs (Kids & Parent)
       run: |
         cd android
-        gradle wrapper --gradle-version 8.2
-        chmod +x gradlew
+        gradle :child:assembleDebug :parent:assembleDebug --stacktrace
 
-    - name: Build Both APKs (Child & Parent)
-      run: |
-        cd android
-        ./gradlew :child:assembleDebug :parent:assembleDebug --stacktrace
-
-    - name: Rename APKs for Clarity
+    - name: Organize APK Files
       run: |
         mkdir -p build-apks
         cp android/child/build/outputs/apk/debug/child-debug.apk build-apks/GuardPulse-Kids-Side.apk
         cp android/parent/build/outputs/apk/debug/parent-debug.apk build-apks/GuardPulse-Parent-Side.apk
+        ls -lh build-apks/
 
-    - name: Upload Kids Side APK
+    - name: Upload APK Artifacts
       uses: actions/upload-artifact@v4
       with:
-        name: GuardPulse-Kids-Side-APK
-        path: build-apks/GuardPulse-Kids-Side.apk
+        name: GuardPulse-APKs
+        path: build-apks/
 
-    - name: Upload Parent Side APK
-      uses: actions/upload-artifact@v4
+    - name: Create GitHub Release with APKs
+      uses: softprops/action-gh-release@v2
+      if: startsWith(github.ref, 'refs/heads/master') || startsWith(github.ref, 'refs/heads/main')
       with:
-        name: GuardPulse-Parent-Side-APK
-        path: build-apks/GuardPulse-Parent-Side.apk
+        tag_name: release-v1.0.${{ github.run_number }}
+        name: "GuardPulse APKs (v1.0.${{ github.run_number }})"
+        body: |
+          ## 🛡️ GuardPulse APKs Ready for Download
+
+          - **Kids Side APK**: Install on Child device for live screen & camera monitoring
+          - **Parent Side APK**: Install on Parent device for full-screen monitoring
+        files: |
+          build-apks/GuardPulse-Kids-Side.apk
+          build-apks/GuardPulse-Parent-Side.apk
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
