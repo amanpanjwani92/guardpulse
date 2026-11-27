@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GuardPulse - Free AirDroid Parental Control</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- Top Navigation -->
+  <header>
+    <div class="logo-container">
+      <div class="logo-icon">🛡️</div>
+      <div class="logo-text">
+        <h1>GuardPulse</h1>
+        <span>AirDroid Alternative (Parent Dashboard)</span>
+      </div>
+    </div>
+
+    <div id="deviceBadge" class="status-badge">
+      <span class="status-dot"></span>
+      <span id="badgeText">Child Offline</span>
+    </div>
+  </header>
+
+  <!-- Main Content Layout -->
+  <main>
+    <!-- Left: Live Video & Audio Stream Area -->
+    <div class="video-section">
+      <div class="video-container" id="videoBox">
+        <video id="remoteVideo" autoplay playsinline></video>
+        <audio id="remoteAudio" autoplay></audio>
+
+        <!-- Placeholder when stream not started -->
+        <div id="videoPlaceholder" class="video-overlay-placeholder">
+          <div class="icon">📡</div>
+          <h3 id="placeholderTitle">Waiting for Connection</h3>
+          <p id="placeholderDesc">Enter the 6-digit pairing code from child device to begin live monitoring.</p>
+        </div>
+
+        <!-- Floating Stream Controls -->
+        <div class="stream-controls" id="streamControls" style="display: none;">
+          <button class="btn-ctrl" id="btnAudioToggle" title="Toggle Child Audio">🎙️</button>
+          <button class="btn-ctrl" id="btnFlipCam" title="Flip Camera (Front/Back)">🔄</button>
+          <button class="btn-ctrl" id="btnSnapshot" title="Take Screenshot">📸</button>
+          <button class="btn-ctrl" id="btnRecord" title="Record Clip">⏺️</button>
+          <button class="btn-ctrl" id="btnFullscreen" title="Fullscreen">⛶</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Sidebar Controls -->
+    <div class="sidebar">
+      
+      <!-- Pairing Card -->
+      <div class="card">
+        <h2>🔗 Child Device Pairing</h2>
+        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.5rem;">
+          Enter the 6-digit code shown on child device:
+        </p>
+        <div class="input-group">
+          <input type="text" id="pairingInput" maxlength="6" placeholder="123456" value="778899">
+          <button class="btn-primary" id="btnConnect">Connect</button>
+        </div>
+      </div>
+
+      <!-- Monitoring Mode -->
+      <div class="card">
+        <h2>🎮 Remote Mode</h2>
+        <div class="modes-grid">
+          <button class="mode-btn active" id="btnModeScreen" disabled>
+            <span class="icon">📺</span>
+            <span>Screen Mirror</span>
+          </button>
+          <button class="mode-btn" id="btnModeCamera" disabled>
+            <span class="icon">📷</span>
+            <span>Remote Camera</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Device Telemetry -->
+      <div class="card">
+        <h2>📱 Device Status</h2>
+        <div class="telemetry-list">
+          <div class="telemetry-item">
+            <span class="telemetry-label">🔋 Battery Level</span>
+            <span class="telemetry-val" id="valBattery">--%</span>
+          </div>
+          <div class="telemetry-item">
+            <span class="telemetry-label">⚡ Charging</span>
+            <span class="telemetry-val" id="valCharging">--</span>
+          </div>
+          <div class="telemetry-item">
+            <span class="telemetry-label">📶 Network</span>
+            <span class="telemetry-val" id="valNetwork">--</span>
+          </div>
+          <div class="telemetry-item">
+            <span class="telemetry-label">⏱️ Latency</span>
+            <span class="telemetry-val" id="valLatency">-- ms</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Web Simulator Link -->
+      <div class="card" style="border-color: rgba(56, 189, 248, 0.3);">
+        <h2>🧪 Test Simulator</h2>
+        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.75rem;">
+          Want to test right now before installing the Android APK? Open the web child simulator in another tab:
+        </p>
+        <a href="/client-demo.html" target="_blank" style="color: var(--accent); font-weight: 600; text-decoration: none; font-size: 0.9rem;">
+          Open Child Web Simulator ↗
+        </a>
+      </div>
+
+    </div>
+  </main>
+
+  <footer>
+    GuardPulse • 100% Free & Open Source AirDroid Parental Control Clone
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

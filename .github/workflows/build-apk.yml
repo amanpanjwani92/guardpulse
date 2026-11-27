@@ -1,0 +1,52 @@
+name: Build GuardPulse APKs (Kids & Parent)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v4
+
+    - name: Set up JDK 17
+      uses: actions/setup-java@v4
+      with:
+        distribution: 'temurin'
+        java-version: '17'
+
+    - name: Setup Android SDK
+      uses: android-actions/setup-android@v3
+
+    - name: Setup Gradle Wrapper
+      run: |
+        cd android
+        gradle wrapper --gradle-version 8.2
+        chmod +x gradlew
+
+    - name: Build Both APKs (Child & Parent)
+      run: |
+        cd android
+        ./gradlew :child:assembleDebug :parent:assembleDebug --stacktrace
+
+    - name: Rename APKs for Clarity
+      run: |
+        mkdir -p build-apks
+        cp android/child/build/outputs/apk/debug/child-debug.apk build-apks/GuardPulse-Kids-Side.apk
+        cp android/parent/build/outputs/apk/debug/parent-debug.apk build-apks/GuardPulse-Parent-Side.apk
+
+    - name: Upload Kids Side APK
+      uses: actions/upload-artifact@v4
+      with:
+        name: GuardPulse-Kids-Side-APK
+        path: build-apks/GuardPulse-Kids-Side.apk
+
+    - name: Upload Parent Side APK
+      uses: actions/upload-artifact@v4
+      with:
+        name: GuardPulse-Parent-Side-APK
+        path: build-apks/GuardPulse-Parent-Side.apk

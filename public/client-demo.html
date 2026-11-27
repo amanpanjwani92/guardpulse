@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GuardPulse - Child Client Simulator</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .client-card {
+      max-width: 500px;
+      margin: 2rem auto;
+      padding: 2rem;
+    }
+    .status-panel {
+      background: #0f172a;
+      padding: 1rem;
+      border-radius: var(--radius-sm);
+      margin: 1rem 0;
+      font-family: monospace;
+      font-size: 0.85rem;
+      color: #38bdf8;
+      max-height: 180px;
+      overflow-y: auto;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo-container">
+      <div class="logo-icon">📱</div>
+      <div class="logo-text">
+        <h1>GuardPulse Child Client</h1>
+        <span>Device Simulator (Screen / Camera / Audio Provider)</span>
+      </div>
+    </div>
+  </header>
+
+  <main style="display: block;">
+    <div class="card client-card">
+      <h2>Child Device Setup</h2>
+      <p style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 1rem;">
+        This simulator emulates the child's Android phone using browser WebRTC APIs. Use this 6-digit code on the Parent Dashboard:
+      </p>
+
+      <div style="text-align: center; margin: 1.5rem 0;">
+        <span style="font-size: 2.2rem; font-weight: 800; letter-spacing: 0.25em; color: var(--accent); background: #0f172a; padding: 0.5rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
+          778899
+        </span>
+      </div>
+
+      <div style="display: flex; gap: 0.75rem; margin-bottom: 1rem;">
+        <button class="btn-primary" id="btnStartCapture" style="flex: 1;">
+          Start Sharing (Screen & Audio)
+        </button>
+        <button class="btn-ctrl" id="btnStop" style="border: 1px solid var(--border); display: none;">
+          🛑 Stop
+        </button>
+      </div>
+
+      <div class="status-panel" id="logBox">
+        [Status] Ready to connect to signaling server...
+      </div>
+
+      <video id="localPreview" autoplay muted playsinline style="width: 100%; border-radius: var(--radius-sm); max-height: 200px; object-fit: cover; display: none; margin-top: 1rem; border: 1px solid var(--border);"></video>
+    </div>
+  </main>
+
+  <script>
+    const PAIRING_CODE = '778899';
+    let ws = null;
+    let peerConnection = null;
+    let localStream = null;
+    let currentMode = 'screen';
+    let currentFacing = 'back';
+
+    const logBox = document.getElementById('logBox');
+    const btnStartCapture = document.getElementById('btnStartCapture');
+    const btnStop = document.getElementById('btnStop');
+    const localPreview = document.getElementById('localPreview');
+
+    const rtcConfig = {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' }
+      ]
+    };
+
+    function log(msg) {
+      logBox.innerHTML += `<div>[${new Date().toLocaleTimeString()}] ${msg}</div>`;
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    function initWS() {
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = `${protocol}//${window.location.host}/ws`;
+      ws = new WebSocket(wsUrl);
+
+      ws.onopen = () => {
+        log('Connected to GuardPulse Signaling Server');
+        ws.send(JSON.stringify({
+          type: 'register',
+          role: 'child',
+          code: PAIRING_CODE
+        }));
+
+        sendTelemetry();
+      };
+
+      ws.onmessage = async (event) => {
+        try {
+          const message = JSON.parse(event.data);
+          log(`Received: ${message.type}`);
+
+          switch (message.type) {
+            case 'webrtc-answer':
+              if (peerConnection) {
+                await peerConnection.setRemoteDescription(new RTCSessionDescription({ type: 'answer', sdp: message.sdp }));
+                log('WebRTC Connection Established with Parent!');
+              }
+              break;
+
+            case 'ice-candidate':
+              if (peerConnection && message.candidate) {
+                await peerConnection.addIceCandidate(new RTCIceCandidate(message.candidate));
+              }
+              break;
+
+            case 'command':
+              handleCommand(message);
+              break;
+          }
+        } catch (e) {
+          log('Error: ' + e.message);
+        }
+      };
+
+      ws.onclose = () => {
+        log('Signaling disconnected, retrying in 3s...');
+        setTimeout(initWS, 3000);
+      };
+    }
+
+    async function getMediaStream(mode, facing) {
+      if (mode === 'screen') {
+        return await navigator.mediaDevices.getDisplayMedia({
+          video: { frameRate: { ideal: 30, max: 60 } },
+          audio: true
+        });
+      } else {
+        return await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: facing === 'front' ? 'user' : 'environment' },
+          audio: true
+        });
+      }
+    }
+
+    async function startBroadcasting(mode = 'screen', facing = 'back') {
+      try {
+        currentMode = mode;
+        currentFacing = facing;
+
+        if (localStream) {
+          localStream.getTracks().forEach(track => track.stop());
+        }
+
+        localStream = await getMediaStream(mode, facing);
+        localPreview.srcObject = localStream;
+        localPreview.style.display = 'block';
+        btnStartCapture.style.display = 'none';
+        btnStop.style.display = 'flex';
+
+        log(`Capturing ${mode} stream successfully!`);
+
+        // Setup WebRTC Offer
+        if (peerConnection) peerConnection.close();
+        peerConnection = new RTCPeerConnection(rtcConfig);
+
+        localStream.getTracks().forEach(track => {
+          peerConnection.addTrack(track, localStream);
+        });
+
+        peerConnection.onicecandidate = (event) => {
+          if (event.candidate && ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({
+              type: 'ice-candidate',
+              candidate: event.candidate
+            }));
+          }
+        };
+
+        const offer = await peerConnection.createOffer();
+        await peerConnection.setLocalDescription(offer);
+
+        ws.send(JSON.stringify({
+          type: 'webrtc-offer',
+          sdp: offer.sdp
+        }));
+
+        log('Sent WebRTC offer to Parent Dashboard');
+      } catch (err) {
+        log(`Capture failed: ${err.message}`);
+      }
+    }
+
+    async function handleCommand(cmd) {
+      log(`Remote Command: ${cmd.action} (${JSON.stringify(cmd)})`);
+      if (cmd.action === 'switch-mode') {
+        await startBroadcasting(cmd.mode, cmd.facing || currentFacing);
+      } else if (cmd.action === 'flip-camera') {
+        await startBroadcasting('camera', cmd.facing);
+      } else if (cmd.action === 'start-stream') {
+        if (!localStream) {
+          log('Parent requested stream. Click Start Sharing above to allow.');
+        }
+      }
+    }
+
+    function sendTelemetry() {
+      if (navigator.getBattery) {
+        navigator.getBattery().then(battery => {
+          const update = () => {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({
+                type: 'telemetry',
+                data: {
+                  battery: Math.round(battery.level * 100),
+                  isCharging: battery.charging,
+                  network: navigator.onLine ? 'Online (Wi-Fi/4G)' : 'Offline'
+                }
+              }));
+            }
+          };
+          update();
+          battery.addEventListener('levelchange', update);
+          battery.addEventListener('chargingchange', update);
+        });
+      }
+    }
+
+    btnStartCapture.addEventListener('click', () => startBroadcasting('screen'));
+    btnStop.addEventListener('click', () => {
+      if (localStream) {
+        localStream.getTracks().forEach(track => track.stop());
+        localStream = null;
+      }
+      if (peerConnection) {
+        peerConnection.close();
+        peerConnection = null;
+      }
+      localPreview.style.display = 'none';
+      btnStartCapture.style.display = 'block';
+      btnStop.style.display = 'none';
+      log('Stream stopped.');
+    });
+
+    initWS();
+  </script>
+</body>
+</html>

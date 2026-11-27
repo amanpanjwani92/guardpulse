@@ -1,0 +1,24 @@
+{
+  "name": "guardpulse",
+  "version": "1.0.0",
+  "description": "Open Source AirDroid Parental Control Alternative - Live Screen Mirroring, Remote Camera & Audio Monitoring",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "keywords": [
+    "parental-control",
+    "airdroid-alternative",
+    "screen-mirroring",
+    "remote-camera",
+    "webrtc",
+    "open-source"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  }
+}
